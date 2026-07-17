@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.qazi_whatsapp_profile/
+.qazi_key
+.DS_Store

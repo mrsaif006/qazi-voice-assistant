@@ -1,0 +1,5 @@
+pyaudio
+speechrecognition
+requests
+playwright
+pyobjc-framework-Quartz
