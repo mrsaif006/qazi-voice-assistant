@@ -12,6 +12,7 @@ from tools.whatsapp import whatsapp_send
 from core.speech import speak, listen
 from config import Settings
 from core.events import Action, ExecutionResult, Plan
+from agents.assistant_agent import AssistantAgent
 from agents.browser_agent import BrowserAgent
 from agents.youtube_agent import YouTubeAgent
 from agents.whatsapp_agent import WhatsAppAgent
@@ -60,6 +61,7 @@ def build_default_executor(settings: Settings) -> AgentExecutor:
     """Create the production agent registry."""
     return AgentExecutor(
         [
+            AssistantAgent(),
             BrowserAgent(settings.browser),
             YouTubeAgent(),
             WhatsAppAgent(),

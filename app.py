@@ -104,6 +104,8 @@ def self_check() -> None:
     plan = parse_plan('{"steps":[{"agent":"browser","action":"search","query":"FastAPI"}],"say":"ho gaya"}')
     assert plan.steps == [Action(agent="browser", action="search", args={"query": "FastAPI"})]
     assert parse_plan("total garbage").say == "total garbage"
+    assistant_plan = Plan(steps=[Action(agent="assistant", action="chat", args={"text": "Ji sir."})], say="fallback")
+    assert build_app().executor.execute(assistant_plan).message == "Ji sir."
     assert build_app().permissions.review_plan(
         Plan(steps=[Action(agent="terminal", action="run", args={"command": "rm -rf /tmp/x"})])
     ).requires_confirmation
