@@ -3,3 +3,6 @@ speechrecognition
 requests
 playwright
 pyobjc-framework-Quartz
+faster-whisper
+piper-tts
+python-dotenv

@@ -1,7 +1,11 @@
-"""Speech I/O — TTS, STT, wake-word detection."""
+"""Speech I/O services for push-to-talk and future wake-word support."""
+
+from __future__ import annotations
 
 import subprocess
 from datetime import datetime
+
+from config import SpeechConfig
 
 
 def speak(text: str):
@@ -77,3 +81,42 @@ def listen_for_wake() -> bool:
         return False
     except Exception:
         return False
+
+
+class SpeechService:
+    """Object-oriented speech facade for dependency injection."""
+
+    def __init__(self, config: SpeechConfig) -> None:
+        self.config = config
+
+    def speak(self, text: str) -> None:
+        """Speak text using the configured TTS provider."""
+        speak(text)
+
+    def listen(self) -> str | None:
+        """Listen once using configured timeout and phrase limit."""
+        return listen(timeout=self.config.stt_timeout, phrase_limit=self.config.stt_phrase_limit)
+
+    def beep(self) -> None:
+        """Play the configured attention sound."""
+        beep()
+
+    def greet(self) -> str:
+        """Return a time-aware Roman Urdu greeting."""
+        return greet()
+
+    def confirm(self, reason: str) -> bool:
+        """Ask the user for confirmation before sensitive execution."""
+        prompt = f"Pakka karna hai? {reason}. Haan ya nahi bolo."
+        self.speak(prompt)
+        answer = listen(timeout=6, phrase_limit=4) or ""
+        return any(word in answer.lower() for word in ("haan", "yes", "pakka", "kar do", "theek"))
+
+    def push_to_talk_pressed(self) -> bool:
+        """Return whether the configured push-to-talk key is pressed."""
+        try:
+            import Quartz
+
+            return bool(Quartz.CGEventSourceKeyState(0, self.config.push_to_talk_key))
+        except ImportError:
+            return True

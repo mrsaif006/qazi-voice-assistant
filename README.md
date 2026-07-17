@@ -1,41 +1,51 @@
-# 🎤 QAZI — Roman Urdu Voice Assistant (Full Access)
+# Qazi AI Desktop Assistant
 
-Seedha bolo, seedha karega. DeepSeek AI + AppleScript/shell full access — naye kaam ke liye code add nahi karna parta, khud script likh leta hai.
+Qazi is a Roman Urdu macOS desktop assistant built as a production Python app. The LLM plans, Python executes, and every capability lives behind an agent/tool boundary.
 
 ## Run
 ```bash
 cd /Users/dev/voice-assistant
 source .venv/bin/activate
+python3 app.py
+```
+
+Legacy wrapper:
+
+```bash
 python3 qazi.py
 ```
 
-## Kya kya bol sakte ho
+## Architecture
 
-| Tum bolo | Qazi kare |
+- `app.py`: application composition and push-to-talk loop
+- `core/brain.py`: DeepSeek planning only
+- `core/planner.py`: JSON plan parsing and legacy compatibility
+- `core/executor.py`: typed action dispatch to agents
+- `core/permissions.py`: confirmation gates for sensitive operations
+- `agents/`: capability modules for browser, WhatsApp, terminal, system, filesystem, media, and future integrations
+- `tools/`: low-level OS, browser, shell, clipboard, keyboard, mouse, and screen primitives
+- `memory/`: SQLite-backed long-term memory with a vector placeholder
+- `prompts/system_prompt.md`: planner contract and Roman Urdu behavior
+
+## Voice
+
+Push-to-talk is the current activation path. Faster Whisper and Piper are listed as the target STT/TTS stack, while the current implementation keeps the existing macOS/Google fallbacks usable during migration.
+
+## Safety
+
+Qazi requires confirmation before dangerous terminal commands, deletion, shutdown, restart, and force pushes. The LLM never executes directly; it only returns structured plans.
+
+## Examples
+
+| Tum bolo | Qazi plan kare |
 |---|---|
-| "pehla pehla pyar laga do" | Pehla video seedha play (usi YouTube tab mein) |
-| "gana roko" / "agla gana" | Pause / next |
-| "ali ko whatsapp karo ke der ho jayegi" | Contacts se number le kar message bhejega |
-| "screenshot le lo" | Desktop pe save |
-| "battery kitni hai" | Bol kar bataega |
-| "dark mode laga do" | On/off |
-| "chrome kholo" / "preview kholo" | Koi bhi app |
-| "youtube kholo" / "gmail kholo" | Koi bhi website |
-| "probe v2 kholo" | Project folder |
-| "wifi band karo" / "awaz barhao" | System control |
-| "kya haal hai" | Roman Urdu gup-shup (context yaad rakhta hai) |
-| **"bye" / "qazi band ho jao"** | Band |
-
-Khatarnak kaam (files delete, shutdown...) se pehle **"pakka karna hai?"** pooche ga — "haan" bolo to karega.
-
-## One-time setup (behtar music control ke liye)
-Chrome menu: **View → Developer → Allow JavaScript from Apple Events** on kar do.
-Pehli dafa WhatsApp auto-send pe macOS **Accessibility permission** mange ga — Allow kar dena.
+| "Chrome kholo aur FastAPI search karo" | `browser.search` |
+| "Ali ko WhatsApp karo ke der ho jayegi" | `whatsapp.send` |
+| "Probe v2 VS Code mein kholo" | `vscode.open_project` |
+| "screenshot le lo" | `vision.screenshot` |
+| "terminal mein pwd chalao" | `terminal.run` |
 
 ## Test
 ```bash
-python3 qazi.py --check
+python3 app.py --check
 ```
-
-## Naya project add karna
-`qazi.py` mein `PROJECTS` dict mein ek line dalo — bas.

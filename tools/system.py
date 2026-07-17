@@ -2,6 +2,7 @@
 
 import subprocess
 import webbrowser
+from pathlib import Path
 import config
 
 
@@ -88,3 +89,19 @@ def handle_shell(arg: str) -> str | None:
 
 def handle_chat(_arg: str) -> None:
     return None
+
+
+def open_path(path: Path) -> None:
+    """Open a file or folder in Finder/default app."""
+    subprocess.run(["open", str(path)], timeout=10)
+
+
+def handle_screenshot(path: str) -> str | None:
+    """Capture a screenshot through screencapture."""
+    from tools.screen import ScreenTool
+
+    try:
+        ScreenTool().capture(path)
+        return None
+    except Exception as exc:
+        return f"screenshot nahi ho saka: {type(exc).__name__}"
