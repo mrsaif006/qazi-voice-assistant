@@ -4,3 +4,6 @@ __pycache__/
 .qazi_whatsapp_profile/
 .qazi_key
 .DS_Store
+.env
+logs/
+memory/data/

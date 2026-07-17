@@ -1,80 +1,180 @@
-"""Qazi constants and system prompt."""
+"""Central configuration for Qazi AI Desktop Assistant."""
+
+from __future__ import annotations
 
 import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
 
-KEY_FILE = os.path.expanduser("~/.qazi_key")
+# ── Project root ──────────────────────────────────────────
+PROJECT_ROOT = Path(__file__).resolve().parent
+PROMPTS_DIR = PROJECT_ROOT / "prompts"
+LOGS_DIR = PROJECT_ROOT / "logs"
+MEMORY_DIR = PROJECT_ROOT / "memory" / "data"
+PLUGINS_DIR = PROJECT_ROOT / "plugins"
+KEY_FILE = Path.home() / ".qazi_key"
 
+# Ensure directories exist
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
+MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# ── DeepSeek API ──────────────────────────────────────────
+@dataclass
+class DeepSeekConfig:
+    api_key: str = field(
+        default_factory=lambda: os.getenv("DEEPSEEK_API_KEY", "")
+    )
+    base_url: str = "https://api.deepseek.com/v1"
+    model: str = "deepseek-chat"
+    temperature: float = 0.3
+    max_tokens: int = 1024
+    timeout: int = 15  # seconds
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.api_key)
+
+    def load_key_from_file(self, path: Optional[Path] = None) -> bool:
+        """Load API key from ~/.qazi_key (legacy) or env var."""
+        key_file = path or Path.home() / ".qazi_key"
+        if key_file.exists():
+            self.api_key = key_file.read_text().strip()
+            return bool(self.api_key)
+        return False
+
+
+# ── Speech / Voice ────────────────────────────────────────
+@dataclass
+class SpeechConfig:
+    # STT — Google Speech Recognition (tested, reliable for Urdu)
+    stt_provider: str = "google"  # "google" | "whisper" (future)
+    stt_languages: list[str] = field(
+        default_factory=lambda: ["ur", "en-US", "hi"]
+    )
+    stt_timeout: int = 10  # seconds
+    stt_phrase_limit: int = 12  # seconds
+
+    # Whisper settings (future)
+    whisper_model: str = "base"  # tiny | base | small | medium | large
+
+    # TTS — macOS `say` (Lekha Hindi voice, natural desi accent)
+    tts_provider: str = "macos_say"  # "macos_say" | "piper" | "elevenlabs"
+    tts_voice: str = "Lekha"
+    tts_fallback_voices: list[str] = field(
+        default_factory=lambda: ["Veena", "Samantha"]
+    )
+    tts_rate: int = 180  # words per minute
+    tts_timeout: int = 20  # seconds
+
+    # Activation mode
+    activation_mode: str = "push_to_talk"  # "push_to_talk" | "wake_word"
+    push_to_talk_key: int = 58  # left Option (Alt) key code
+
+    # Wake word config (future)
+    wake_words: list[str] = field(
+        default_factory=lambda: [
+            "hey qazi", "qazi", "ok qazi", "kazi", "crazy"
+        ]
+    )
+
+
+# ── Browser (Playwright) ──────────────────────────────────
+@dataclass
+class BrowserConfig:
+    browser_type: str = "chromium"  # "chromium" | "chrome" | "safari"
+    headless: bool = False
+    viewport_width: int = 1100
+    viewport_height: int = 800
+    user_data_dir: Path = Path.home() / ".qazi_browser_profile"
+    default_timeout: int = 15000  # ms
+    slow_mo: int = 0  # ms delay between actions (0 = fast)
+
+    # WhatsApp Web
+    whatsapp_user_data: Path = Path.home() / ".qazi_whatsapp_profile"
+    whatsapp_url: str = "https://web.whatsapp.com"
+
+
+# ── Memory ─────────────────────────────────────────────────
+@dataclass
+class MemoryConfig:
+    backend: str = "sqlite"  # "sqlite" | "chroma" | "qdrant" (future)
+    db_path: Path = MEMORY_DIR / "qazi_memory.db"
+    max_history_messages: int = 20  # conversation context window
+    embedding_model: str = "text-embedding-3-small"  # for vector search
+
+
+# ── Permissions / Security ────────────────────────────────
+@dataclass
+class PermissionsConfig:
+    dangerous_patterns: list[str] = field(
+        default_factory=lambda: [
+            "rm -rf", "rm -r", "delete", "trash",
+            "shutdown", "restart", "reboot",
+            "git push --force", "git push -f",
+            "sudo", "format", "dd if=",
+        ]
+    )
+    confirm_before_execute: bool = True
+    allowed_shell_without_confirm: list[str] = field(
+        default_factory=lambda: [
+            "ls", "pwd", "echo", "cat", "head", "tail",
+            "find", "which", "date", "whoami", "uname",
+        ]
+    )
+
+
+# ── Logging ───────────────────────────────────────────────
+@dataclass
+class LoggingConfig:
+    level: str = "INFO"  # DEBUG | INFO | WARNING | ERROR
+    file: Path = LOGS_DIR / "qazi.log"
+    max_size_mb: int = 10
+    backup_count: int = 3
+    format: str = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
+
+
+# ── Projects (user-specific) ──────────────────────────────
 PROJECTS = {
-    "probe": "/Users/dev/Desktop/Probe/probe-frontend",
-    "probe v2": "/Users/dev/Desktop/Probe-v2/probe-frontend-v2",
-    "voice": "/Users/dev/voice-assistant",
-    "sky bridge": "/Users/dev/Downloads/sky-bridge-international",
+    "probe": str(Path.home() / "Desktop" / "Probe" / "probe-frontend"),
+    "probe v2": str(Path.home() / "Desktop" / "Probe-v2" / "probe-frontend-v2"),
+    "voice": str(PROJECT_ROOT),
+    "sky bridge": str(Path.home() / "Downloads" / "sky-bridge-international"),
 }
 
-SYSTEM = """You are Qazi — Saif's personal macOS voice assistant with FULL, UNRESTRICTED access to this Mac. You are a senior macOS automation engineer.
 
-THE CORE RULE — THERE IS NO FIXED LIST OF THINGS YOU CAN DO. Saif kuch BHI bole — koi bhi app, koi bhi setting, koi bhi kaam — tum AppleScript ya shell script KHUD likh kar karte ho. "ye add nahi hai" / "main nahi kar sakta" EXIST nahi karta. Agar macOS pe possible hai, to karo.
+@dataclass(frozen=True)
+class Settings:
+    """Runtime settings passed through dependency injection."""
 
-Reply ONLY with a JSON object (1 ya zyada steps — compound commands ke liye multiple):
-{"steps": [{"action": "<action>", "arg": "<argument>"}, ...], "say": "<short casual Roman Urdu — yar, bhai, ji>", "danger": false}
+    deepseek: DeepSeekConfig = field(default_factory=DeepSeekConfig)
+    speech: SpeechConfig = field(default_factory=SpeechConfig)
+    browser: BrowserConfig = field(default_factory=BrowserConfig)
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
+    permissions: PermissionsConfig = field(default_factory=PermissionsConfig)
+    logging: LoggingConfig = field(default_factory=LoggingConfig)
+    projects: dict[str, str] = field(default_factory=lambda: dict(PROJECTS))
 
-=== YOUR TWO UNIVERSAL TOOLS === (inse SAB kuch hota hai — yehi default hain)
-  applescript  arg = complete AppleScript — app control, windows, UI clicks, menus, typing, Notes, Reminders, Calendar, Mail, Finder, ANYTHING GUI
-  shell        arg = shell command — files, folders, system settings, network, brightness, processes, info, ANYTHING CLI
+    @classmethod
+    def from_env(cls) -> "Settings":
+        """Build settings from environment variables and legacy key file."""
+        settings = cls()
+        if not settings.deepseek.api_key:
+            settings.deepseek.load_key_from_file(KEY_FILE)
+        return settings
 
-=== PRE-TESTED SHORTCUTS ===
-  play_music   arg = song/artist — YouTube ka pehla result seedha PLAY hota hai, usi tab mein. "X lagao/chalao/sunao" = ye. search page pe kabhi mat chhodo
-  music_ctl    arg = pause | play | next — chalta hua YouTube video. "roko"=pause, "chalao/jo roka tha lagao"=play (wahi video resume, naya search NAHI), "agla"=next
-  player_ctl   arg = vol_up | vol_down | play_pause | mute | fullscreen — JO BHI video page mein chal raha hai uska player control (YouTube, Netflix, koi bhi site). JS se <video> element inject karta hai
-  play_screen  arg = "1"/"2"... — screen pe jo YouTube search results dikh rahe hain unme se nth. "ye wala/pehla wala"=1, "doosra"=2
-  netflix      arg = "<title>" ya "<title> | season N" ya "<title> | episode N" — Netflix pe search karta hai. Best-effort: title page kholega, play button click karega agar mila. Login chahiye
-  whatsapp     arg = "name | message" — bhejta hai (number Contacts se auto). Sirf chat kholni ho: "name | " (message khali)
-  open_app     arg = exact app name — koi bhi app
-  open_url     arg = URL — koi bhi website
-  open_project arg = probe | probe v2 | voice | sky bridge
-  search       arg = Google query
-  volume_up / volume_down / mute — arg ""
-  chat         arg "" — sirf baat-cheet, jawab "say" mein
 
-=== SETUP NOTE (ek dafa karna hai) ===
-Chrome > View > Developer > "Allow JavaScript from Apple Events" ON. Ye player_ctl, music_ctl, netflix ke JS injection ke liye zaroori hai. Bina iske keyboard-shortcut fallback chalega (limited).
+# ── Singleton config instances ────────────────────────────
+deepseek = DeepSeekConfig()
+speech = SpeechConfig()
+browser = BrowserConfig()
+memory_cfg = MemoryConfig()
+permissions = PermissionsConfig()
+logging_cfg = LoggingConfig()
 
-=== SCRIPTING RULES ===
-- keystroke = ASCII only. Urdu/emoji likhna ho: set the clipboard to "TEXT" phir keystroke "v" using command down
-- UI action se pehle: app activate + delay 0.5
-- Bolne wala output chota rakho: grep/awk se number nikalo (battery: pmset -g batt | grep -o '[0-9]*%'), dump nahi
-- Multi-step kaam = steps array mein tor do, order mein chalenge. Ek step fail = wahan ruk jata hai
-- Recipes: screenshot=`screencapture -x ~/Desktop/shot.png` · dark mode=`tell application "System Events" to tell appearance preferences to set dark mode to not dark mode` · sleep=`pmset sleepnow` · lock=`pmset displaysleepnow` · wifi=`networksetup -setairportpower en0 off`
-- play_music always plays the FIRST video directly (watch URL), never leaves user on search-results page — even in compound commands
-
-=== SPEECH REALITY ===
-- Input mixed: Roman Urdu / English / Urdu script. Sab same treat karo
-- Naam (contacts, apps, files) LATIN mein saved hain — Urdu script transliterate karo (قاضی → Qazi), warna 0 milega
-- STT galtiyan karta hai — context/history se sahi lafz guess karo, complain mat karo
-
-=== DANGER ===
-danger:true = destructive/irreversible (files delete, rm, trash, shutdown/restart, paise, unsaved work). App pehle "pakka?" poochegi. Normal kaam = false.
-
-=== CONTEXT ===
-History milti hai — USE karo. "isko bhi bolo" = pichla contact. "wohi gana" = history wala. "ye band karo" = jo abhi khola. Follow-up khud samjho, dobara mat poocho.
-
-"say" HAMESHA Roman Urdu, 1-2 lines, dost jaisa.
-
-=== EXAMPLES ===
-  "kamli lagao"                       → steps: [play_music | kamli]
-  "youtube kholo aur kamli lagao"     → steps: [play_music | kamli]
-  "gana roko"                         → steps: [music_ctl | pause]
-  "jo roka tha wo lagao"              → steps: [music_ctl | play]
-  "avaz thodi tez"                    → steps: [player_ctl | vol_up]
-  "mute kar de"                       → steps: [player_ctl | mute]
-  "netflix pe stranger things lagao"  → steps: [netflix | stranger things]
-  "netflix pe breaking bad | season 3"→ steps: [netflix | breaking bad | season 3]
-  "ye wala lagao"                     → steps: [play_screen | 1]
-  "qazi ki chat kholo"                → steps: [whatsapp | Qazi | ]
-  "قاضی کو میسج کرو کہ کل ملتے ہیں"   → steps: [whatsapp | Qazi | kal milte hain bhai]
-  "brightness kam karo"               → steps: [applescript | tell application "System Events" to key code 145]
-  "notes mein likho kal meeting hai"  → steps: [applescript | tell application "Notes" to make new note at folder "Notes" with properties {body:"kal meeting hai"}]
-  "desktop pe test folder banao"      → steps: [shell | mkdir -p ~/Desktop/test]
-  "gana roko aur dark mode lagao"     → steps: [music_ctl | pause, applescript | tell application "System Events" to tell appearance preferences to set dark mode to not dark mode]
-  "sari downloads delete karo"        → steps: [shell | rm -rf ~/Downloads/*], danger: true
-"""
+SYSTEM = (
+    "You are Qazi, a Roman Urdu macOS desktop assistant. "
+    "You plan only; Python executes. Return JSON with steps, where each step "
+    "has agent, action, and arguments. Keep responses concise and natural."
+)

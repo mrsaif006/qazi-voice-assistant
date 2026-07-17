@@ -1,4 +1,8 @@
-"""Central executor — dispatches actions to tool modules."""
+"""Central executor that dispatches planned actions to agents."""
+
+from __future__ import annotations
+
+from typing import Protocol
 
 from tools import system as sys_tools
 from tools.youtube import yt_first_video, open_youtube, music_ctl, play_screen
@@ -6,6 +10,70 @@ from tools.player import player_ctl
 from tools.netflix import netflix_play
 from tools.whatsapp import whatsapp_send
 from core.speech import speak, listen
+from config import Settings
+from core.events import Action, ExecutionResult, Plan
+from agents.browser_agent import BrowserAgent
+from agents.youtube_agent import YouTubeAgent
+from agents.whatsapp_agent import WhatsAppAgent
+from agents.spotify_agent import SpotifyAgent
+from agents.netflix_agent import NetflixAgent
+from agents.vscode_agent import VSCodeAgent
+from agents.terminal_agent import TerminalAgent
+from agents.filesystem_agent import FilesystemAgent
+from agents.email_agent import EmailAgent
+from agents.calendar_agent import CalendarAgent
+from agents.system_agent import SystemAgent
+from agents.vision_agent import VisionAgent
+
+
+class Agent(Protocol):
+    """Protocol implemented by all capability agents."""
+
+    name: str
+
+    def handle(self, action: Action) -> ExecutionResult:
+        """Execute a single action."""
+
+
+class AgentExecutor:
+    """Executes a typed plan by routing each step to a registered agent."""
+
+    def __init__(self, agents: list[Agent]) -> None:
+        self.agents = {agent.name: agent for agent in agents}
+
+    def execute(self, plan: Plan) -> ExecutionResult:
+        """Execute plan steps in order and stop on the first failure."""
+        message = ""
+        for step in plan.steps:
+            agent = self.agents.get(step.agent)
+            if not agent:
+                return ExecutionResult(False, f"{step.agent} agent registered nahi hai.")
+            result = agent.handle(step)
+            if result.message:
+                message = result.message
+            if not result.ok:
+                return result
+        return ExecutionResult(True, message)
+
+
+def build_default_executor(settings: Settings) -> AgentExecutor:
+    """Create the production agent registry."""
+    return AgentExecutor(
+        [
+            BrowserAgent(settings.browser),
+            YouTubeAgent(),
+            WhatsAppAgent(),
+            SpotifyAgent(),
+            NetflixAgent(),
+            VSCodeAgent(settings.projects),
+            TerminalAgent(),
+            FilesystemAgent(settings.projects),
+            EmailAgent(),
+            CalendarAgent(),
+            SystemAgent(settings.projects),
+            VisionAgent(),
+        ]
+    )
 
 
 def confirm() -> bool:
